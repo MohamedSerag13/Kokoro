@@ -1,0 +1,65 @@
+# ─────────────────────────────────────────────
+# Kokoro PDF Narrator — GPU (CUDA 12.4)
+# Requires: NVIDIA GPU + nvidia-container-toolkit
+# ─────────────────────────────────────────────
+FROM nvidia/cuda:12.4.1-cudnn-runtime-ubuntu22.04
+
+# ── System deps ──────────────────────────────
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3.12 \
+    python3.12-dev \
+    python3-pip \
+    ffmpeg \
+    espeak-ng \
+    libespeak-ng-dev \
+    libsndfile1 \
+    git \
+    build-essential \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Make python3.12 the default python/pip
+RUN ln -sf /usr/bin/python3.12 /usr/bin/python && \
+    ln -sf /usr/bin/python3.12 /usr/bin/python3 && \
+    python -m pip install --upgrade pip
+
+# ── eSpeak environment variables ─────────────
+ENV PHONEMIZER_ESPEAK_PATH=/usr/bin/espeak-ng
+ENV PHONEMIZER_ESPEAK_LIBRARY=/usr/lib/x86_64-linux-gnu/libespeak-ng.so.1
+
+# ── Disable GUI ───────────────────────────────
+ENV MPLBACKEND=Agg
+ENV DISPLAY=""
+
+# ── Working directory ─────────────────────────
+WORKDIR /app
+
+# ── Clone the repo ───────────────────────────
+RUN git clone https://github.com/ahmedshibat/Kokoro.git .
+
+# ── Install PyTorch with CUDA 12.4 ───────────
+RUN pip install --no-cache-dir \
+    torch==2.6.0+cu124 \
+    torchaudio==2.6.0+cu124 \
+    --extra-index-url https://download.pytorch.org/whl/cu124
+
+# ── Install spacy (GPU-compatible versions) ───
+RUN pip install --no-cache-dir \
+    "spacy>=3.8.6" \
+    "spacy-legacy>=3.0.12" \
+    "spacy-loggers>=1.0.5" && \
+    python -m spacy download en_core_web_sm
+
+# ── Install remaining requirements ───────────
+RUN grep -vE '^\s*(torch==|torchaudio==|torchvision==|deepspeed==|win32_setctime==|nvidia-ml-py==|spacy|blis==|thinc==|murmurhash==|cymem==|preshed==|en_core_web_sm|PyQt6|ttkbootstrap)' \
+        requirements.txt > /tmp/requirements_gpu.txt && \
+    pip install --no-cache-dir -r /tmp/requirements_gpu.txt
+
+# ── Copy CLI wrapper ──────────────────────────
+COPY cli.py /app/cli.py
+
+# ── Volumes ───────────────────────────────────
+VOLUME ["/app/input", "/app/audiobooks"]
+
+# ── Default command ───────────────────────────
+CMD ["python", "cli.py", "--help"]

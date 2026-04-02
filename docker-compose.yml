@@ -1,0 +1,45 @@
+# ─────────────────────────────────────────────
+# Kokoro PDF Narrator — docker-compose
+#
+# CPU usage:  docker compose run kokoro-cpu python cli.py --input ...
+# GPU usage:  docker compose run kokoro-gpu python cli.py --input ...
+# ─────────────────────────────────────────────
+
+services:
+
+  # ── CPU service (ARM64 + x86_64, no GPU needed) ──
+  kokoro-cpu:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: kokoro-narrator:cpu
+    volumes:
+      - ./input:/app/input
+      - ./audiobooks:/app/audiobooks
+      - ./hf_cache:/root/.cache/huggingface   # persist model download
+    environment:
+      - PHONEMIZER_ESPEAK_PATH=/usr/bin/espeak-ng
+      - MPLBACKEND=Agg
+    command: python cli.py --help
+
+  # ── GPU service (x86_64 + NVIDIA GPU required) ───
+  kokoro-gpu:
+    build:
+      context: .
+      dockerfile: Dockerfile.gpu
+    image: kokoro-narrator:gpu
+    volumes:
+      - ./input:/app/input
+      - ./audiobooks:/app/audiobooks
+      - ./hf_cache:/root/.cache/huggingface   # persist model download
+    environment:
+      - PHONEMIZER_ESPEAK_PATH=/usr/bin/espeak-ng
+      - MPLBACKEND=Agg
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    command: python cli.py --help

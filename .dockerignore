@@ -1,0 +1,13 @@
+.git
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+audiobooks/
+voice_tests/
+input/
+*.wav
+*.mp3
+*.mp4
+venv/
+.env
